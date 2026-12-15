@@ -177,7 +177,8 @@ class Transliterator:
         return self._cache[(w, k)]
 
     def aliases(self, entry: str, k=3, max_alias=6) -> list[str]:
-        """Thai-script aliases for a mixed-script entry: each Latin word → top-k Thai spellings, joined."""
+        """Thai-script aliases for a mixed-script entry: each Latin word → top-k Thai spellings, digits →
+        digit words, Thai parts kept verbatim, joined in place."""
         import re
         parts = re.findall(r"[A-Za-z]+|[0-9]+|[^A-Za-z0-9\s]+|\s+", entry)
         variants = [""]
@@ -188,7 +189,7 @@ class Transliterator:
                 from asr.translit import DIGIT
                 opts = ["".join(DIGIT[c] for c in p)]
             else:
-                opts = [""]
+                opts = [re.sub(r"[^\u0E00-\u0E7F]", "", p)]     # Thai kept verbatim, punctuation and spaces dropped
             variants = [v + o for v in variants for o in opts][:max_alias]
         return [v for v in dict.fromkeys(variants) if v and v != entry.replace(" ", "")]
 

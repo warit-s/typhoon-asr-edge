@@ -118,7 +118,7 @@ def aliases(entry: str, max_alias: int = 4) -> list[str]:
         elif p.isspace():
             opts = [""]
         else:
-            opts = [""]                                            # punctuation dropped
+            opts = [re.sub(r"[^\u0E00-\u0E7F]", "", p)]            # Thai kept verbatim, punctuation dropped
         variants = [v + o for v in variants for o in opts][:max_alias]
     return [v for v in dict.fromkeys(variants) if v and v != entry.replace(" ", "")]
 

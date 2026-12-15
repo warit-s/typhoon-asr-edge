@@ -59,6 +59,21 @@ class Tokenizer:
             prev = i
         return emit
 
+    def greedy_ends(self, lp: np.ndarray) -> list[int]:
+        """Last frame of the argmax run of every piece in greedy_frames(lp), in the same order."""
+        ids = lp.argmax(axis=1)
+        ends, prev = [], -1
+        for t, i in enumerate(ids):
+            if i != prev and i != self.blank:
+                pc = self.sp.id_to_piece(int(i))
+                if not (pc.startswith("<") and pc.endswith(">")):
+                    u = t
+                    while u + 1 < len(ids) and ids[u + 1] == i:
+                        u += 1
+                    ends.append(u)
+            prev = i
+        return ends
+
     @staticmethod
     def detok(pieces: list[str]) -> str:
         return "".join(pieces).replace("▁", " ").strip()

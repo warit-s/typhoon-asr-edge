@@ -91,14 +91,43 @@ def _snap(target: str, s: int, e: int, kw: str, level: int, variants=None) -> tu
     return s, e
 
 
-def transplant(tok, emit: list[tuple[int, str]], boosted: list[dict], target: str, snap: int = 0, variants=None) -> str:
+def _span_starts(emit, ends, boosted, variants=None) -> list[dict]:
+    """Move the start of a span back to the first frame of the greedy piece it begins inside.
+    A piece is emitted at the first frame of its argmax run (emit), the search may enter the keyword
+    at a later frame of that run; the piece would then stay in the text in front of the keyword
+    ("บ" + "บัตรเครดิต"). Only when the piece is a prefix of the keyword or of one of its aliases."""
+    norm = lambda x: x.replace(" ", "").replace("▁", "").casefold()
+    out = []
+    for b in boosted:
+        forms = [b["keyword"]] + (b.get("via") and [b["via"]] or [])
+        if variants is not None and getattr(variants, "alias_fn", None) and _LAT.search(b["keyword"]):
+            try:
+                forms += variants.alias_fn(b["keyword"])
+            except Exception:
+                pass
+        forms = [norm(f) for f in forms]
+        for (t, pc), u in zip(emit, ends):
+            if t < b["t0"] <= u and norm(pc) and any(f.startswith(norm(pc)) for f in forms):
+                b = dict(b, t0=t)
+                break
+        out.append(b)
+    return out
+
+
+def transplant(tok, emit: list[tuple[int, str]], boosted: list[dict], target: str, snap: int = 0, variants=None,
+               ends: list[int] | None = None) -> str:
     """emit: CTC greedy (frame, piece) list; boosted: [{keyword,t0,t1}] accepted spans;
     target: the hypothesis to edit. Each span → char span in CTC greedy string → aligned
     char span in target → replaced by the keyword; a span the base text dropped entirely is
     inserted after the nearest aligned character. snap: edge clean-up level (_snap). v4 snaps
-    the final output only (level 2); verifier features use snap 0, as in training."""
+    the final output only (level 2); verifier features use snap 0, as in training.
+    ends: tok.greedy_ends(lp); when given, a span that starts inside the run of its own first
+    piece is extended to the start of that run (_span_starts). Used for the final output only,
+    so the verifier features stay as in training."""
     if not boosted:
         return target
+    if ends is not None:
+        boosted = _span_starts(emit, ends, boosted, variants)
     chars, frames = [], []
     for t, pc in emit:
         for ch in pc.replace("▁", " "):

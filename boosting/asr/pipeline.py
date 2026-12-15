@@ -116,10 +116,10 @@ class Booster:
         if not keywords:
             return out
         sp = self.spots(lp, keywords)
-        emit = self.tok.greedy_frames(lp)
+        emit, ends = self.tok.greedy_frames(lp), self.tok.greedy_ends(lp)
         if self.verifier is not None:
             out["boosted"] = self.verify(sp, lp, emit, base, enc, out["candidates"], ctc_text)
-            out["text"] = transplant(self.tok, emit, out["boosted"], base, snap=c.get("snap", 0), variants=getattr(self, "variants", None))
+            out["text"] = transplant(self.tok, emit, out["boosted"], base, snap=c.get("snap", 0), variants=getattr(self, "variants", None), ends=ends)
             return out
         for s in sp:
             if s["min"] is not None:
@@ -127,7 +127,7 @@ class Booster:
         r = splice(self.tok, lp, sp, {"thai": c["tau"], "latin": c.get("tau_latin", c["tau"])}, greedy_emit=emit,
                    min_gap=c["min_gap"], short_pen=c.get("short_pen", 0.0), short_len=c.get("short_len", 6))
         out["boosted"] = r["boosted"]
-        out["text"] = transplant(self.tok, emit, r["boosted"], base) if base != ctc_text else r["text"]
+        out["text"] = transplant(self.tok, emit, r["boosted"], base, variants=getattr(self, "variants", None), ends=ends) if base != ctc_text else r["text"]
         return out
 
     def verify(self, sp, lp, emit, base, enc, report: list | None = None, ctc_text: str = "") -> list[dict]:
